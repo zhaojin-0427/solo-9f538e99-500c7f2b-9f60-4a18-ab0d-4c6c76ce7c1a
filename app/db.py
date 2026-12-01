@@ -51,6 +51,39 @@ CREATE TABLE IF NOT EXISTS order_current_zones (
     zone     INTEGER NOT NULL,
     PRIMARY KEY (order_id, zone)
 );
+
+-- 岩点批次召回登记：一个召回批号一条通知；登记时间即“入账”时间。
+-- 召回本身不直接改线路/工单状态，停用与验收拦截均由查询/验收事务派生。
+CREATE TABLE IF NOT EXISTS recalls (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch         TEXT NOT NULL UNIQUE,          -- 被召回的岩点批号
+    notice        TEXT,                           -- 召回通知内容/原因（可选）
+    registered_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+-- 线路当前【已装】岩点批号（允许补登；验收通过后随新线用料整体替换）
+CREATE TABLE IF NOT EXISTS route_hold_batches (
+    route_id INTEGER NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+    batch    TEXT NOT NULL,
+    PRIMARY KEY (route_id, batch)
+);
+CREATE INDEX IF NOT EXISTS idx_route_hold_batch ON route_hold_batches(batch);
+
+-- 工单当前有效的【新线用料】岩点批号（换线单另填；验收通过后换给线路）
+CREATE TABLE IF NOT EXISTS order_current_hold_batches (
+    order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+    batch    TEXT NOT NULL,
+    PRIMARY KEY (order_id, batch)
+);
+CREATE INDEX IF NOT EXISTS idx_order_current_hold_batch
+    ON order_current_hold_batches(batch);
+
+-- 工单历次填过的岩点批号（改填留痕，与单据版号一起演进）
+CREATE TABLE IF NOT EXISTS order_hold_batches (
+    order_id INTEGER NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
+    batch    TEXT NOT NULL,
+    PRIMARY KEY (order_id, batch)
+);
 """
 
 
